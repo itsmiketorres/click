@@ -265,6 +265,39 @@ class BadArgumentUsage(UsageError):
     """
 
 
+class NoSuchCommand(UsageError):
+    """Raised if click attempted to invoke a subcommand that does not exist.
+
+    .. versionadded:: 8.2
+    """
+
+    def __init__(
+        self,
+        command_name: str,
+        message: str | None = None,
+        possibilities: cabc.Sequence[str] | None = None,
+        ctx: Context | None = None,
+    ) -> None:
+        if message is None:
+            message = _("No such command '{name}'.").format(name=command_name)
+
+        super().__init__(message, ctx)
+        self.command_name = command_name
+        self.possibilities = possibilities
+
+    def format_message(self) -> str:
+        if not self.possibilities:
+            return self.message
+
+        possibility_str = ", ".join(f"'{p}'" for p in self.possibilities)
+        suggest = ngettext(
+            "Did you mean {possibility}?",
+            "(Possible commands: {possibilities})",
+            len(self.possibilities),
+        ).format(possibility=possibility_str, possibilities=possibility_str)
+        return f"{self.message} {suggest}"
+
+
 class NoArgsIsHelpError(UsageError):
     def __init__(self, ctx: Context) -> None:
         self.ctx: Context

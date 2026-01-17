@@ -258,6 +258,10 @@ class _OptionParser:
         self._opt_prefixes = {"-", "--"}
         self._args: list[_Argument] = []
 
+        #: Lazily initialized command suggestion index for efficient lookups.
+        #: Built on first unknown option error to avoid overhead when not needed.
+        self._command_suggestion_index: t.Any | None = None
+
     def add_option(
         self,
         obj: CoreOption,
@@ -360,9 +364,7 @@ class _OptionParser:
         self, opt: str, explicit_value: str | None, state: _ParsingState
     ) -> None:
         if opt not in self._long_opt:
-            from difflib import get_close_matches
-
-            possibilities = get_close_matches(opt, self._long_opt)
+            possibilities = self._get_command_suggestions(opt)
             raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)
 
         option = self._long_opt[opt]
@@ -497,6 +499,44 @@ class _OptionParser:
                 raise
 
             state.largs.append(arg)
+
+    def _get_command_suggestions(self, typo: str) -> list[str]:
+        """Get command option suggestions for a mistyped option name.
+
+        Uses a lazily-built suggestion index for efficient lookups.
+        The index is built on first use to avoid overhead when not needed.
+
+        :param typo: The mistyped option name.
+        :return: List of suggested option names.
+        """
+        # Check if suggestions are disabled via context
+        if self.ctx is not None and not getattr(
+            self.ctx.command, "suggest_on_unknown_command", True
+        ):
+            return []
+
+        # Only suggest for long options (short options are typically single chars)
+        if not self._long_opt:
+            return []
+
+        # Build the suggestion index lazily on first use
+        if self._command_suggestion_index is None:
+            from .suggestions import CommandSuggestionIndex
+
+            self._command_suggestion_index = CommandSuggestionIndex(
+                items=self._long_opt.keys(),
+                similarity_threshold=0.6,
+                max_suggestions=3,
+            )
+            self._command_suggestion_index.freeze()
+
+        token_normalize_func = None
+        if self.ctx is not None:
+            token_normalize_func = self.ctx.token_normalize_func
+
+        return self._command_suggestion_index.get_suggestions(
+            typo, token_normalize_func
+        )
 
 
 def __getattr__(name: str) -> object:

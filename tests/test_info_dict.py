@@ -73,6 +73,7 @@ HELLO_COMMAND = (
         "short_help": None,
         "hidden": False,
         "deprecated": False,
+        "suggest_on_unknown_command": True,
     },
 )
 HELLO_GROUP = (
@@ -85,8 +86,10 @@ HELLO_GROUP = (
         "short_help": None,
         "hidden": False,
         "deprecated": False,
+        "suggest_on_unknown_command": True,
         "commands": {"hello": HELLO_COMMAND[1]},
         "chain": False,
+        "suggest_on_unknown_subcommand": True,
     },
 )
 
@@ -231,6 +234,7 @@ def test_parameter(obj, expect):
                 "short_help": None,
                 "hidden": False,
                 "deprecated": False,
+                "suggest_on_unknown_command": True,
                 "commands": {
                     "cli": HELLO_GROUP[1],
                     "test": {
@@ -241,9 +245,11 @@ def test_parameter(obj, expect):
                         "short_help": None,
                         "hidden": False,
                         "deprecated": False,
+                        "suggest_on_unknown_command": True,
                     },
                 },
                 "chain": False,
+                "suggest_on_unknown_subcommand": True,
             },
             id="Nested Group",
         ),
