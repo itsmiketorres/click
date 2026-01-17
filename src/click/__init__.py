@@ -38,6 +38,7 @@ from .formatting import HelpFormatter as HelpFormatter
 from .formatting import wrap_text as wrap_text
 from .globals import get_current_context as get_current_context
 from .termui import clear as clear
+from .termui import colorize_frames as colorize_frames
 from .termui import confirm as confirm
 from .termui import echo_via_pager as echo_via_pager
 from .termui import edit as edit
@@ -47,6 +48,8 @@ from .termui import pause as pause
 from .termui import progressbar as progressbar
 from .termui import prompt as prompt
 from .termui import secho as secho
+from .termui import spinner as spinner
+from .termui import spinner_styles as spinner_styles
 from .termui import style as style
 from .termui import unstyle as unstyle
 from .types import BOOL as BOOL

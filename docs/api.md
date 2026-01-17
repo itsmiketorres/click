@@ -85,6 +85,18 @@ classes and functions.
 ```
 
 ```{eval-rst}
+.. autofunction:: spinner
+```
+
+```{eval-rst}
+.. autofunction:: spinner_styles
+```
+
+```{eval-rst}
+.. autofunction:: colorize_frames
+```
+
+```{eval-rst}
 .. autofunction:: clear
 ```
 

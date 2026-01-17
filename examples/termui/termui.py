@@ -101,6 +101,106 @@ def progress(count):
 
 
 @cli.command()
+@click.option("--style", default="dots", help="Spinner style to use.")
+@click.option("--duration", default=3.0, type=float, help="Duration in seconds.")
+def spinner(style, duration):
+    """Demonstrates the loading spinner."""
+    with click.spinner(f"Loading with '{style}' style", style=style):
+        time.sleep(duration)
+
+    click.echo()
+    click.echo("Available spinner styles:")
+    for name in click.spinner_styles():
+        click.echo(f"  - {name}")
+
+
+@cli.command()
+def spinner_demo():
+    """Demonstrates various spinner styles and colors."""
+    from click._spinner import SPINNER_STYLES
+
+    styles_to_show = ["dots", "line", "circle", "bar", "moon", "pulse"]
+
+    click.echo("Basic spinner styles with simple coloring:")
+    for style in styles_to_show:
+        with click.spinner(f"Style: {style}", style=style, spinner_color="cyan"):
+            time.sleep(1.5)
+
+    click.echo()
+    click.echo("Single-color styling with colorize_frames:")
+
+    # Bold green dots
+    green_dots = click.colorize_frames(SPINNER_STYLES["dots"], fg="green", bold=True)
+    with click.spinner("Bold green dots", frames=green_dots):
+        time.sleep(1.5)
+
+    # Magenta italic arrows
+    fancy_arrows = click.colorize_frames(SPINNER_STYLES["arrow"], fg="magenta", italic=True)
+    with click.spinner("Magenta italic arrows", frames=fancy_arrows):
+        time.sleep(1.5)
+
+    click.echo()
+    click.echo("Multi-color and rainbow effects:")
+
+    # Rainbow spinner - each frame gets a different color
+    rainbow_colors = ["red", "yellow", "green", "cyan", "blue", "magenta"]
+    rainbow = click.colorize_frames(SPINNER_STYLES["dots"], fg=rainbow_colors)
+    with click.spinner("Rainbow spinner", frames=rainbow):
+        time.sleep(2)
+
+    # RGB gradient from red to green
+    gradient_colors = [
+        (255, 0, 0),      # Red
+        (255, 64, 0),     # Red-orange
+        (255, 128, 0),    # Orange
+        (255, 192, 0),    # Orange-yellow
+        (255, 255, 0),    # Yellow
+        (192, 255, 0),    # Yellow-green
+        (128, 255, 0),    # Light green
+        (0, 255, 0),      # Green
+        (128, 255, 0),    # Light green
+        (192, 255, 0),    # Yellow-green
+        (255, 255, 0),    # Yellow
+        (255, 192, 0),    # Orange-yellow
+        (255, 128, 0),    # Orange
+        (255, 64, 0),     # Red-orange
+    ]
+    gradient = click.colorize_frames(SPINNER_STYLES["bar"], fg=gradient_colors)
+    with click.spinner("RGB gradient bar", frames=gradient):
+        time.sleep(2)
+
+    # Ocean colors cycling
+    ocean = click.colorize_frames(
+        SPINNER_STYLES["dots"],
+        fg=["blue", "cyan", "bright_blue", "bright_cyan"]
+    )
+    with click.spinner("Ocean wave", frames=ocean):
+        time.sleep(2)
+
+    # Fire colors
+    fire = click.colorize_frames(
+        SPINNER_STYLES["pulse"],
+        fg=["red", "yellow", "bright_red", "bright_yellow", "red", "yellow"]
+    )
+    with click.spinner("Fire pulse", frames=fire):
+        time.sleep(2)
+
+    click.echo()
+    click.echo("Demo with label updates:")
+    with click.spinner("Starting task", style="dots", spinner_color="green") as sp:
+        time.sleep(1)
+        sp.update("Processing data...")
+        time.sleep(1)
+        sp.update("Almost done...")
+        time.sleep(1)
+
+    click.echo()
+    click.echo("Custom frames example:")
+    with click.spinner("Custom animation", frames=["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"]):
+        time.sleep(2)
+
+
+@cli.command()
 @click.argument("url")
 def open(url):
     """Opens a file or URL In the default application."""

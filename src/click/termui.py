@@ -22,6 +22,7 @@ from .utils import LazyFile
 
 if t.TYPE_CHECKING:
     from ._termui_impl import ProgressBar
+    from ._spinner import Spinner as _Spinner
 
 V = t.TypeVar("V")
 
@@ -487,6 +488,206 @@ def progressbar(
         width=width,
         color=color,
         update_min_steps=update_min_steps,
+    )
+
+
+def spinner(
+    label: str = "",
+    style: str = "dots",
+    frames: tuple[str, ...] | list[str] | None = None,
+    interval: float = 0.1,
+    file: t.TextIO | None = None,
+    color: bool | None = None,
+    spinner_color: str | None = None,
+    hidden: bool = False,
+    finished_text: str = "done",
+    failed_text: str = "failed",
+) -> _Spinner:
+    """Create a loading spinner that displays an animation while work is done.
+
+    This is useful for long-running operations like API calls or file I/O
+    where you want to show the user that the application is working. Unlike
+    progress bars, spinners are used when the total amount of work is unknown.
+
+    The spinner must be used as a context manager. The animation runs in a
+    background thread and updates automatically::
+
+        with click.spinner(label="Fetching data") as sp:
+            result = fetch_from_api()
+            sp.update("Processing...")
+            process(result)
+
+    The spinner will show a checkmark (✓) when completed successfully, or an
+    X (✗) if an exception was raised.
+
+    Example with custom style::
+
+        with click.spinner("Loading", style="line", spinner_color="cyan"):
+            time.sleep(2)
+
+    Example with custom frames::
+
+        with click.spinner("Working", frames=["○", "◔", "◑", "◕", "●"]):
+            time.sleep(2)
+
+    Example with pre-colored frames using :func:`colorize_frames`::
+
+        from click.spinner import colorize_frames, SPINNER_STYLES
+
+        rainbow_dots = colorize_frames(SPINNER_STYLES["dots"], fg="magenta", bold=True)
+        with click.spinner("Loading", frames=rainbow_dots):
+            time.sleep(2)
+
+    :param label: Text to show next to the spinner.
+    :param style: Name of a built-in spinner style. Default is ``"dots"``.
+        Use :func:`spinner_styles` to see all available styles.
+    :param frames: Custom animation frames as a sequence of strings. If provided,
+        this overrides the ``style`` parameter. Use :func:`colorize_frames` to
+        add colors and styles to frames.
+    :param interval: Time in seconds between animation frame updates.
+        Default is 0.1 seconds.
+    :param file: The file to write to. If not a terminal, only the label
+        is printed (no animation).
+    :param color: Controls whether ANSI color codes are used. Default is
+        autodetection.
+    :param spinner_color: Color for the spinner character. Can be any color
+        name supported by :func:`style` (e.g., "green", "cyan", "bright_blue").
+        For more control, use :func:`colorize_frames` with the ``frames`` parameter.
+    :param hidden: If True, don't display anything. Useful for conditionally
+        disabling the spinner.
+    :param finished_text: Text to show after the spinner when it completes
+        successfully. Default is "done".
+    :param failed_text: Text to show after the spinner when it exits due to
+        an exception. Default is "failed".
+
+    .. versionadded:: 8.3
+    """
+    from ._spinner import Spinner
+
+    color = resolve_color_default(color)
+    return Spinner(
+        label=label,
+        style=style,
+        frames=frames,
+        interval=interval,
+        file=file,
+        color=color,
+        spinner_color=spinner_color,
+        hidden=hidden,
+        finished_text=finished_text,
+        failed_text=failed_text,
+    )
+
+
+def spinner_styles() -> list[str]:
+    """Return a list of available spinner style names.
+
+    These names can be passed to the ``style`` parameter of :func:`spinner`.
+
+    Example::
+
+        for style in click.spinner_styles():
+            click.echo(f"Style: {style}")
+            with click.spinner("Demo", style=style):
+                time.sleep(1)
+
+    .. versionadded:: 8.3
+    """
+    from ._spinner import SPINNER_STYLES
+
+    return sorted(SPINNER_STYLES.keys())
+
+
+_ColorType = int | tuple[int, int, int] | str | None
+
+
+def colorize_frames(
+    frames: tuple[str, ...] | list[str],
+    fg: _ColorType | list[_ColorType] | tuple[_ColorType, ...] = None,
+    bg: _ColorType | list[_ColorType] | tuple[_ColorType, ...] = None,
+    bold: bool | None = None,
+    dim: bool | None = None,
+    underline: bool | None = None,
+    overline: bool | None = None,
+    italic: bool | None = None,
+    blink: bool | None = None,
+    reverse: bool | None = None,
+    strikethrough: bool | None = None,
+) -> tuple[str, ...]:
+    """Apply ANSI styling to spinner animation frames.
+
+    This function pre-applies colors and styles to animation frames, which is
+    more efficient than styling each frame during animation. All style parameters
+    match those of :func:`style`.
+
+    Colors can be specified as a single value (applied to all frames) or as a
+    list/tuple of colors that cycle through the frames, enabling multi-color
+    and rainbow effects.
+
+    Example with single color::
+
+        from click._spinner import SPINNER_STYLES
+
+        # Create cyan-colored dots
+        cyan_dots = click.colorize_frames(SPINNER_STYLES["dots"], fg="cyan")
+        with click.spinner("Loading", frames=cyan_dots):
+            do_work()
+
+    Example with multiple colors (rainbow effect)::
+
+        from click._spinner import SPINNER_STYLES
+
+        # Each frame gets a different color, cycling through the list
+        rainbow = click.colorize_frames(
+            SPINNER_STYLES["dots"],
+            fg=["red", "yellow", "green", "cyan", "blue", "magenta"]
+        )
+        with click.spinner("Rainbow", frames=rainbow):
+            do_work()
+
+    Example with RGB gradient::
+
+        from click._spinner import SPINNER_STYLES
+
+        # Create a red-to-green gradient
+        gradient = click.colorize_frames(
+            SPINNER_STYLES["bar"],
+            fg=[(255, 0, 0), (255, 128, 0), (255, 255, 0), (0, 255, 0)]
+        )
+        with click.spinner("Gradient", frames=gradient):
+            do_work()
+
+    :param frames: Animation frames to colorize.
+    :param fg: Foreground color(s). Can be a single color (name, 256-color int,
+        or RGB tuple) applied to all frames, or a list/tuple of colors that
+        cycle through the frames for multi-color effects.
+    :param bg: Background color(s). Same format as ``fg``.
+    :param bold: Enable bold text.
+    :param dim: Enable dim text.
+    :param underline: Enable underline.
+    :param overline: Enable overline.
+    :param italic: Enable italic.
+    :param blink: Enable blinking.
+    :param reverse: Enable reverse video.
+    :param strikethrough: Enable strikethrough.
+    :return: Tuple of styled frames.
+
+    .. versionadded:: 8.3
+    """
+    from ._spinner import colorize_frames as _colorize_frames
+
+    return _colorize_frames(
+        frames,
+        fg=fg,
+        bg=bg,
+        bold=bold,
+        dim=dim,
+        underline=underline,
+        overline=overline,
+        italic=italic,
+        blink=blink,
+        reverse=reverse,
+        strikethrough=strikethrough,
     )
 
 

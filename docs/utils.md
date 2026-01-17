@@ -319,6 +319,238 @@ for section in parser.sections():
 return rv
 ```
 
+## Loading Spinners
+
+```{versionadded} 8.3
+```
+
+When your CLI application is doing background work where the total amount of work is unknown (such as API calls,
+file operations, or network requests), you can display a loading spinner to indicate activity. Click provides the
+{func}`spinner` function for this purpose.
+
+Basic usage:
+
+```python
+import click
+
+with click.spinner("Fetching data"):
+    fetch_data_from_api()
+```
+
+The spinner animates in the terminal while the work is being done, and shows a checkmark (✓) when completed
+successfully, or an X (✗) if an exception occurred.
+
+### Spinner Styles
+
+Click includes many built-in spinner styles. You can see all available styles with {func}`spinner_styles`:
+
+```python
+import click
+
+# List all available styles
+print(click.spinner_styles())
+```
+
+Use the `style` parameter to choose a different animation:
+
+```python
+with click.spinner("Loading", style="line"):
+    do_work()
+
+with click.spinner("Processing", style="arc"):
+    process_data()
+```
+
+### Available Animations
+
+Below are all built-in spinner styles. The `|` characters mark the start and end of each animation cycle:
+
+| Style | Animation Frames |
+|-------|------------------|
+| `arc` | \| ◜ ◠ ◝ ◞ ◡ ◟ \| |
+| `arrow` | \| ← ↖ ↑ ↗ → ↘ ↓ ↙ \| |
+| `balloon` | \| . o O @ * \| |
+| `bar` | \| ▁ ▂ ▃ ▄ ▅ ▆ ▇ █ ▇ ▆ ▅ ▄ ▃ ▂ \| |
+| `bounce` | \| ⠁ ⠂ ⠄ ⠂ \| |
+| `box_bounce` | \| ▖ ▘ ▝ ▗ \| |
+| `circle` | \| ◐ ◓ ◑ ◒ \| |
+| `clock` | \| 🕐 🕑 🕒 🕓 🕔 🕕 🕖 🕗 🕘 🕙 🕚 🕛 \| |
+| `dots` | \| ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏ \| |
+| `dots2` | \| ⣾ ⣽ ⣻ ⢿ ⡿ ⣟ ⣯ ⣷ \| |
+| `earth` | \| 🌍 🌎 🌏 \| |
+| `flip` | \| _ _ _ - \` \` ' ´ - _ _ _ \| |
+| `grow_horizontal` | \| ▏ ▎ ▍ ▌ ▋ ▊ ▉ ▊ ▋ ▌ ▍ ▎ \| |
+| `grow_vertical` | \| ▁ ▃ ▄ ▅ ▆ ▇ ▆ ▅ ▄ ▃ \| |
+| `hamburger` | \| ☱ ☲ ☴ \| |
+| `line` | \| - \\ \| / \| |
+| `moon` | \| 🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 \| |
+| `pipe` | \| ┤ ┘ ┴ └ ├ ┌ ┬ ┐ \| |
+| `pulse` | \| █ ▓ ▒ ░ ▒ ▓ \| |
+| `simple_dots` | \| . .. ... (empty) \| |
+| `simple_dots_scrolling` | \| .˽˽ ..˽ ... ˽.. ˽˽. ˽˽˽ \| |
+| `square` | \| ◰ ◳ ◲ ◱ \| |
+| `star` | \| ✶ ✸ ✹ ✺ ✹ ✷ \| |
+| `toggle` | \| ⊶ ⊷ \| |
+
+Note: In `simple_dots_scrolling`, `˽` represents a space character.
+
+### Custom Animation Frames
+
+You can provide your own animation frames:
+
+```python
+with click.spinner("Loading", frames=["○", "◔", "◑", "◕", "●"]):
+    do_work()
+```
+
+### Updating the Label
+
+You can update the spinner's label during execution to show progress:
+
+```python
+with click.spinner("Starting") as sp:
+    step_one()
+    sp.update("Processing step 2...")
+    step_two()
+    sp.update("Finalizing...")
+    finalize()
+```
+
+### Colored Spinners
+
+There are two ways to add color to spinners:
+
+**Simple coloring** using `spinner_color`:
+
+```python
+with click.spinner("Loading", spinner_color="cyan"):
+    do_work()
+
+with click.spinner("Saving", style="dots", spinner_color="green"):
+    save_data()
+```
+
+**Advanced coloring** using {func}`colorize_frames` for full control over styles:
+
+```python
+from click._spinner import SPINNER_STYLES
+
+# Create cyan bold dots
+cyan_dots = click.colorize_frames(SPINNER_STYLES["dots"], fg="cyan", bold=True)
+with click.spinner("Loading", frames=cyan_dots):
+    do_work()
+
+# Create magenta italic arrows
+fancy_arrows = click.colorize_frames(
+    SPINNER_STYLES["arrow"],
+    fg="magenta",
+    italic=True
+)
+with click.spinner("Processing", frames=fancy_arrows):
+    process_data()
+
+# Use RGB colors (24-bit true color)
+rgb_spinner = click.colorize_frames(
+    SPINNER_STYLES["circle"],
+    fg=(255, 128, 0)  # Orange
+)
+with click.spinner("Compiling", frames=rgb_spinner):
+    compile_code()
+```
+
+### Multi-Color and Rainbow Effects
+
+The {func}`colorize_frames` function can apply different colors to each frame by passing a list
+of colors. The colors cycle through the frames, creating rainbow or gradient effects:
+
+```python
+from click._spinner import SPINNER_STYLES
+
+# Rainbow spinner - each frame gets a different color
+rainbow = click.colorize_frames(
+    SPINNER_STYLES["dots"],
+    fg=["red", "yellow", "green", "cyan", "blue", "magenta"]
+)
+with click.spinner("Rainbow loading", frames=rainbow):
+    do_work()
+
+# RGB gradient from red to green
+gradient_colors = [
+    (255, 0, 0),      # Red
+    (255, 128, 0),    # Orange
+    (255, 255, 0),    # Yellow
+    (128, 255, 0),    # Yellow-green
+    (0, 255, 0),      # Green
+]
+gradient = click.colorize_frames(SPINNER_STYLES["bar"], fg=gradient_colors)
+with click.spinner("Progress", frames=gradient):
+    do_work()
+
+# Alternating colors
+alternating = click.colorize_frames(
+    SPINNER_STYLES["toggle"],
+    fg=["bright_white", "bright_cyan"]
+)
+with click.spinner("Syncing", frames=alternating):
+    sync_data()
+
+# Color cycle with fewer colors than frames (colors repeat)
+ocean = click.colorize_frames(
+    SPINNER_STYLES["dots"],  # 10 frames
+    fg=["blue", "cyan"]      # 2 colors cycle: blue, cyan, blue, cyan...
+)
+with click.spinner("Downloading", frames=ocean):
+    download_file()
+```
+
+You can also apply multi-color backgrounds:
+
+```python
+# Multi-color background
+fancy = click.colorize_frames(
+    SPINNER_STYLES["square"],
+    fg="white",
+    bg=["red", "green", "blue", "yellow"]
+)
+with click.spinner("Processing", frames=fancy):
+    do_work()
+```
+
+The {func}`colorize_frames` function accepts all the same styling options as {func}`style`:
+`fg`, `bg`, `bold`, `dim`, `underline`, `overline`, `italic`, `blink`, `reverse`, and `strikethrough`.
+
+### Customizing Completion Text
+
+You can customize the text shown when the spinner completes:
+
+```python
+with click.spinner(
+    "Deploying",
+    finished_text="deployed successfully",
+    failed_text="deployment failed"
+):
+    deploy_application()
+```
+
+### Animation Speed
+
+Control the animation speed with the `interval` parameter (in seconds):
+
+```python
+# Faster animation
+with click.spinner("Loading", interval=0.05):
+    do_work()
+
+# Slower animation
+with click.spinner("Loading", interval=0.2):
+    do_work()
+```
+
+### Non-TTY Behavior
+
+When output is not a terminal (e.g., when redirected to a file or in a CI environment), the spinner will simply print
+the label once without animation. This ensures your output remains useful in all environments.
+
 ## Showing Progress Bars
 
 Sometimes, you have command line scripts that need to process a lot of data, but you want to quickly show the user some
