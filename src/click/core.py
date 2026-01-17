@@ -27,6 +27,7 @@ from .exceptions import ClickException
 from .exceptions import Exit
 from .exceptions import MissingParameter
 from .exceptions import NoArgsIsHelpError
+from .exceptions import NoSuchCommand
 from .exceptions import UsageError
 from .formatting import HelpFormatter
 from .formatting import join_options
@@ -897,11 +898,16 @@ class Command:
                         indicating that the command is deprecated and highlights
                         its deprecation in --help. The message can be customized
                         by using a string as the value.
+    :param suggest_on_unknown_command: If ``True`` (the default), show "did you
+                        mean" suggestions when an unknown option is provided.
+                        For example, if a user types ``--verbos`` and ``--verbose``
+                        is a valid option, the error message will suggest
+                        ``--verbose``. Set to ``False`` to disable this feature.
 
     .. versionchanged:: 8.2
         This is the base class for all commands, not ``BaseCommand``.
         ``deprecated`` can be set to a string as well to customize the
-        deprecation message.
+        deprecation message. Added ``suggest_on_unknown_command`` parameter.
 
     .. versionchanged:: 8.1
         ``help``, ``epilog``, and ``short_help`` are stored unprocessed,
@@ -946,6 +952,7 @@ class Command:
         no_args_is_help: bool = False,
         hidden: bool = False,
         deprecated: bool | str = False,
+        suggest_on_unknown_command: bool = True,
     ) -> None:
         #: the name the command thinks it has.  Upon registering a command
         #: on a :class:`Group` the group will default the command name
@@ -976,6 +983,12 @@ class Command:
         self.hidden = hidden
         self.deprecated = deprecated
 
+        #: If True, show "did you mean" suggestions when an unknown
+        #: command option is provided. Enabled by default.
+        #:
+        #: .. versionadded:: 8.2
+        self.suggest_on_unknown_command = suggest_on_unknown_command
+
     def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
         return {
             "name": self.name,
@@ -985,6 +998,7 @@ class Command:
             "short_help": self.short_help,
             "hidden": self.hidden,
             "deprecated": self.deprecated,
+            "suggest_on_unknown_command": self.suggest_on_unknown_command,
         }
 
     def __repr__(self) -> str:
@@ -1521,6 +1535,11 @@ class Group(Command):
         all the commands. If ``invoke_without_command`` is enabled, the value
         will be the value returned by the group's callback, or an empty list if
         ``chain`` is enabled.
+    :param suggest_on_unknown_subcommand: If ``True`` (the default), show "did you
+        mean" suggestions when an unknown subcommand is provided. For example, if
+        a user types ``instal`` and ``install`` is a valid subcommand, the error
+        message will suggest ``install``. Set to ``False`` to disable this feature.
+        Hidden subcommands are never suggested.
     :param kwargs: Other arguments passed to :class:`Command`.
 
     .. versionchanged:: 8.0
@@ -1528,6 +1547,7 @@ class Group(Command):
 
     .. versionchanged:: 8.2
         Merged with and replaces the ``MultiCommand`` base class.
+        Added ``suggest_on_unknown_subcommand`` parameter.
     """
 
     allow_extra_args = True
@@ -1564,6 +1584,7 @@ class Group(Command):
         subcommand_metavar: str | None = None,
         chain: bool = False,
         result_callback: t.Callable[..., t.Any] | None = None,
+        suggest_on_unknown_subcommand: bool = True,
         **kwargs: t.Any,
     ) -> None:
         super().__init__(name, **kwargs)
@@ -1594,6 +1615,12 @@ class Group(Command):
         # overridden with the :func:`result_callback` decorator.
         self._result_callback = result_callback
 
+        #: If True, show "did you mean" suggestions when an unknown
+        #: subcommand is provided. Enabled by default.
+        #:
+        #: .. versionadded:: 8.2
+        self.suggest_on_unknown_subcommand = suggest_on_unknown_subcommand
+
         if self.chain:
             for param in self.params:
                 if isinstance(param, Argument) and not param.required:
@@ -1616,7 +1643,11 @@ class Group(Command):
             with sub_ctx.scope(cleanup=False):
                 commands[name] = command.to_info_dict(sub_ctx)
 
-        info_dict.update(commands=commands, chain=self.chain)
+        info_dict.update(
+            commands=commands,
+            chain=self.chain,
+            suggest_on_unknown_subcommand=self.suggest_on_unknown_subcommand,
+        )
         return info_dict
 
     def add_command(self, cmd: Command, name: str | None = None) -> None:
@@ -1928,8 +1959,56 @@ class Group(Command):
         if cmd is None and not ctx.resilient_parsing:
             if _split_opt(cmd_name)[0]:
                 self.parse_args(ctx, args)
-            ctx.fail(_("No such command {name!r}.").format(name=original_cmd_name))
+
+            # Get subcommand suggestions if the feature is enabled
+            possibilities: list[str] | None = None
+            if self.suggest_on_unknown_subcommand:
+                possibilities = self._get_subcommand_suggestions(ctx, original_cmd_name)
+
+            raise NoSuchCommand(
+                original_cmd_name,
+                possibilities=possibilities,
+                ctx=ctx,
+            )
         return cmd_name if cmd else None, cmd, args[1:]
+
+    def _get_subcommand_suggestions(
+        self, ctx: Context, typo: str
+    ) -> list[str]:
+        """Get subcommand suggestions for a mistyped subcommand name.
+
+        Uses a lazily-built suggestion index for efficient lookups.
+        The index is built on first use to avoid overhead when not needed.
+
+        :param ctx: The current context.
+        :param typo: The mistyped subcommand name.
+        :return: List of suggested subcommand names.
+        """
+        from .suggestions import get_close_subcommands
+
+        # Get all available subcommands for this group
+        available_subcommands = self.list_commands(ctx)
+
+        if not available_subcommands:
+            return []
+
+        # Filter out hidden subcommands from suggestions
+        visible_subcommands: list[str] = []
+        for name in available_subcommands:
+            cmd = self.get_command(ctx, name)
+            if cmd is not None and not cmd.hidden:
+                visible_subcommands.append(name)
+
+        if not visible_subcommands:
+            return []
+
+        return get_close_subcommands(
+            typo=typo,
+            subcommands=visible_subcommands,
+            n=3,
+            cutoff=0.6,
+            token_normalize_func=ctx.token_normalize_func,
+        )
 
     def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
         """Return a list of completions for the incomplete value. Looks
