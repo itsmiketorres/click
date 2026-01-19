@@ -106,10 +106,12 @@ To have a name other than the decorated function name as the group name, pass it
 
     invoke(greeting, args=['say-hello'])
 
-Group Invocation Without Command
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Running Without a Subcommand
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-By default, if a group is passed without a command, the group is not invoked and a command automatically passes ``--help``. To change this, pass ``invoke_without_command=True`` to the group. The context object also includes information about whether or not the group invocation would go to a command nested under it.
+By default, a CLI application with subcommands requires a subcommand to be provided. If no subcommand is given, the help page is shown. To allow the CLI to run without a subcommand, pass ``invoke_without_command=True``. The context object also includes information about whether or not a subcommand will be invoked.
+
+When ``invoke_without_command=True`` is set, subcommands become optional and this is reflected in the usage line by wrapping ``COMMAND`` in brackets: ``[COMMAND [ARGS]...]``.
 
 .. click:example::
 

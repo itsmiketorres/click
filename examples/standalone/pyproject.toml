@@ -1,0 +1,18 @@
+[project]
+name = "click-example-standalone"
+version = "1.0.0"
+description = "Click example demonstrating invoke_without_command for standalone CLI tools"
+requires-python = ">=3.10"
+dependencies = [
+    "click>=8.1",
+]
+
+[project.scripts]
+standalone = "standalone:cli"
+
+[build-system]
+requires = ["flit_core<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.flit.module]
+name = "standalone"

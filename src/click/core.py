@@ -1582,9 +1582,14 @@ class Group(Command):
         self.no_args_is_help = no_args_is_help
         self.invoke_without_command = invoke_without_command
 
+        # Determine the default subcommand metavar for the usage line.
+        # Note: chain=True takes precedence over invoke_without_command because
+        # chained commands have their own distinct usage pattern.
         if subcommand_metavar is None:
             if chain:
                 subcommand_metavar = "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."
+            elif invoke_without_command:
+                subcommand_metavar = "[COMMAND [ARGS]...]"
             else:
                 subcommand_metavar = "COMMAND [ARGS]..."
 

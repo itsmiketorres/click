@@ -270,6 +270,50 @@ The default placeholder variable ([meta variable](https://en.wikipedia.org/wiki/
 
 ```
 
+## Optional Indicators in Usage Lines
+
+Click follows the standard convention of using square brackets `[]` to indicate optional elements in usage lines. This applies to:
+
+- **Options**: The `[OPTIONS]` placeholder indicates that options are optional.
+- **Arguments**: Optional arguments are shown with brackets, e.g., `[NAME]`.
+- **Commands**: When `invoke_without_command=True` is set, subcommands become optional and are displayed as `[COMMAND [ARGS]...]`.
+
+For example, a CLI application that can run with or without subcommands:
+
+```{eval-rst}
+.. click:example::
+
+    @click.group(invoke_without_command=True)
+    @click.pass_context
+    def cli(ctx):
+        if ctx.invoked_subcommand is None:
+            click.echo('Running without a command')
+
+    @cli.command()
+    def sub():
+        click.echo('Running subcommand')
+
+.. click:run::
+    invoke(cli, args=['--help'])
+```
+
+Compare this with a CLI application where subcommands are required:
+
+```{eval-rst}
+.. click:example::
+
+    @click.group()
+    def cli2():
+        pass
+
+    @cli2.command()
+    def sub():
+        click.echo('Running subcommand')
+
+.. click:run::
+    invoke(cli2, args=['--help'])
+```
+
 ## Help Parameter Customization
 
 Help parameters are automatically added by Click for any command. The default is `--help` but can be overridden by the context setting {attr}`~Context.help_option_names`. Click also performs automatic conflict resolution on the default help parameter, so if a command itself implements a parameter named `help` then the default help will not be run.

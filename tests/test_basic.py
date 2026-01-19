@@ -83,6 +83,173 @@ def test_basic_group(runner):
     assert "SUBCOMMAND EXECUTED" in result.output
 
 
+def test_group_invoke_without_command_optional_metavar(runner):
+    """When invoke_without_command=True, subcommands are optional and shown with brackets."""
+
+    @click.group(invoke_without_command=True)
+    def cli():
+        """This is the root."""
+
+    @cli.command()
+    def subcommand():
+        """This is a subcommand."""
+
+    result = runner.invoke(cli, ["--help"])
+    assert not result.exception
+    # Subcommands should be marked as optional with brackets
+    assert "[COMMAND [ARGS]...]" in result.output
+    # Make sure the output has the optional brackets pattern in the usage line
+    assert "Usage:" in result.output
+    usage_line = [line for line in result.output.split("\n") if "Usage:" in line][0]
+    assert "[COMMAND" in usage_line
+
+
+def test_group_required_command_metavar(runner):
+    """When invoke_without_command=False (default), subcommands are required."""
+
+    @click.group()
+    def cli():
+        """This is the root."""
+
+    @cli.command()
+    def subcommand():
+        """This is a subcommand."""
+
+    result = runner.invoke(cli, ["--help"])
+    assert not result.exception
+    # Subcommands should be shown without optional brackets
+    assert "COMMAND [ARGS]..." in result.output
+    # Verify it's the required form (not wrapped in brackets)
+    usage_line = [line for line in result.output.split("\n") if "Usage:" in line][0]
+    # The usage line should have "COMMAND" but not "[COMMAND"
+    assert "COMMAND" in usage_line
+    assert "[COMMAND" not in usage_line
+
+
+def test_group_chain_metavar(runner):
+    """When chain=True, the chained command format is shown."""
+
+    @click.group(chain=True)
+    def cli():
+        """This is the root."""
+
+    @cli.command()
+    def cmd1():
+        """First command."""
+
+    @cli.command()
+    def cmd2():
+        """Second command."""
+
+    result = runner.invoke(cli, ["--help"])
+    assert not result.exception
+    # Chain mode should show the chained format
+    assert "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..." in result.output
+
+
+def test_group_chain_takes_precedence_over_invoke_without_command(runner):
+    """When both chain=True and invoke_without_command=True, chain format takes precedence."""
+
+    @click.group(chain=True, invoke_without_command=True)
+    def cli():
+        """This is the root."""
+
+    @cli.command()
+    def cmd1():
+        """First command."""
+
+    @cli.command()
+    def cmd2():
+        """Second command."""
+
+    result = runner.invoke(cli, ["--help"])
+    assert not result.exception
+    # Chain mode format should take precedence
+    assert "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..." in result.output
+    # Should NOT show the invoke_without_command format
+    assert "[COMMAND [ARGS]...]" not in result.output
+
+
+def test_group_invoke_without_command_execution(runner):
+    """Verify invoke_without_command=True allows the CLI to run without a subcommand."""
+
+    @click.group(invoke_without_command=True)
+    @click.pass_context
+    def cli(ctx):
+        if ctx.invoked_subcommand is None:
+            click.echo("no subcommand")
+        else:
+            click.echo(f"subcommand: {ctx.invoked_subcommand}")
+
+    @cli.command()
+    def sub():
+        click.echo("in sub")
+
+    # Running without subcommand should work
+    result = runner.invoke(cli, [])
+    assert not result.exception
+    assert "no subcommand" in result.output
+
+    # Running with subcommand should also work
+    result = runner.invoke(cli, ["sub"])
+    assert not result.exception
+    assert "subcommand: sub" in result.output
+    assert "in sub" in result.output
+
+
+def test_group_chain_with_invoke_without_command_execution(runner):
+    """Verify chain=True with invoke_without_command=True works correctly."""
+
+    @click.group(chain=True, invoke_without_command=True)
+    @click.pass_context
+    def cli(ctx):
+        if ctx.invoked_subcommand is None:
+            click.echo("no subcommand")
+
+    @cli.command()
+    def cmd1():
+        click.echo("cmd1")
+
+    @cli.command()
+    def cmd2():
+        click.echo("cmd2")
+
+    # Running without subcommand should work
+    result = runner.invoke(cli, [])
+    assert not result.exception
+    assert "no subcommand" in result.output
+
+    # Running with single subcommand
+    result = runner.invoke(cli, ["cmd1"])
+    assert not result.exception
+    assert "cmd1" in result.output
+
+    # Running with chained subcommands
+    result = runner.invoke(cli, ["cmd1", "cmd2"])
+    assert not result.exception
+    assert "cmd1" in result.output
+    assert "cmd2" in result.output
+
+
+def test_group_custom_subcommand_metavar(runner):
+    """Custom subcommand_metavar should override the default."""
+
+    @click.group(invoke_without_command=True, subcommand_metavar="[ACTION]")
+    def cli():
+        """This is the root."""
+
+    @cli.command()
+    def subcommand():
+        """This is a subcommand."""
+
+    result = runner.invoke(cli, ["--help"])
+    assert not result.exception
+    # Custom metavar should be used
+    assert "[ACTION]" in result.output
+    # Default metavar should not appear
+    assert "[COMMAND [ARGS]...]" not in result.output
+
+
 def test_group_commands_dict(runner):
     """A Group can be built with a dict of commands."""
 
