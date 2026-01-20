@@ -110,6 +110,8 @@ General Reference
    advanced
    complex
    extending-click
+   help-plugins
+   help-system-internals
    testing
    utils
    shell-completion
